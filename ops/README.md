@@ -29,6 +29,22 @@ bash ops/compare.sh
 pwsh ops/compare.ps1
 ```
 
+## Live API acceptance literal
+
+The compare endpoint's canonical verdict for the shipped payload is exactly:
+
+```text
+B wins on measured success rate by 49.40 percentage points under the same seed and injections.
+```
+
+Acceptance for the release check is `winner == "b"`,
+`deltas.success_rate_pp == 0.494`, and that verdict string. The shorter
+"B wins by 49.40 percentage points." is not the shipped text; a run is not
+failing because of the wording. `backend/tests/test_api.py` asserts only that
+the verdict is present, so this literal is documentation of the current
+contract, not a value pinned by a test. If the wording changes, update this
+section and the release checklist together.
+
 ## Adapt it to your architecture
 
 1. Export your architecture JSON from the Architecture Studio.
