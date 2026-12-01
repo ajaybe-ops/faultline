@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from ..billing.paywall import AccountContext, current_account
 from ..config import settings
 from ..services import repository
 from ..services.database import engine, get_session
@@ -32,19 +33,30 @@ def health():
 
 
 @router.get("/overview")
-def overview(session: Session = Depends(get_session)):
-    completed = repository.recent_completed(session, limit=24)
+def overview(
+    session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
+):
+    completed = repository.recent_completed(
+        session, limit=24, account_id=account.account_id
+    )
     pairs = [
         (row, row.summary_json.get("summary", {}))
         for row in completed
         if row.summary_json and row.summary_json.get("summary")
     ]
     summaries = [summary for _, summary in pairs]
-    total_simulations = repository.count_simulations(session)
-    active = repository.count_simulations(session, status="running") + repository.count_simulations(
-        session, status="queued"
+    total_simulations = repository.count_simulations(
+        session, account_id=account.account_id
     )
-    architectures = repository.count_architectures(session)
+    active = repository.count_simulations(
+        session, status="running", account_id=account.account_id
+    ) + repository.count_simulations(
+        session, status="queued", account_id=account.account_id
+    )
+    architectures = repository.count_architectures(
+        session, account_id=account.account_id
+    )
 
     mean_resilience = (
         round(

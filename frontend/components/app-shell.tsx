@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/cn";
 import { useHealth } from "@/lib/hooks";
 import { SimulatedBadge } from "./ui";
+import { UsageMeter } from "./usage-meter";
 
 const NAV = [
   {
@@ -161,6 +162,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <NavList />
         </div>
         <div className="space-y-2 border-t border-line p-2.5">
+          <UsageMeter />
           <ApiStatus />
           <div className="flex items-center justify-between px-1 font-mono text-[8.5px] uppercase tracking-[0.1em] text-faint">
             <span>engine deterministic</span>
@@ -206,7 +208,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex-1 overflow-y-auto px-2.5 py-4">
               <NavList onNavigate={() => setOpen(false)} />
             </div>
-            <div className="border-t border-line p-2.5">
+            <div className="space-y-2 border-t border-line p-2.5">
+              <UsageMeter />
               <ApiStatus />
             </div>
           </aside>

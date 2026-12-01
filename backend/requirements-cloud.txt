@@ -1,0 +1,4 @@
+# Cloud-only dependencies. The open-source install does not need these.
+# Install with: pip install -r requirements-cloud.txt
+stripe>=12,<13
+PyJWT[crypto]>=2.9,<3

@@ -5,6 +5,7 @@ import "@xyflow/react/dist/style.css";
 import "./globals.css";
 
 import { AppShell } from "@/components/app-shell";
+import { UpgradeDialogHost } from "@/components/upgrade-dialog";
 
 export const metadata: Metadata = {
   title: {
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className="dark">
       <body className="min-h-screen antialiased">
         <AppShell>{children}</AppShell>
+        <UpgradeDialogHost />
       </body>
     </html>
   );

@@ -9,6 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..billing.metering import (
+    billable_requests,
+    credits_for_comparison,
+    credits_for_requests,
+    hash_config,
+)
+from ..billing.paywall import AccountContext, current_account, enforce_credits
 from ..engine.models import ArchitectureSpec, ScenarioSpec
 from ..engine.validation import validate_architecture
 from ..services import repository, runner
@@ -40,9 +47,12 @@ def _resolve_architecture(
     session: Session,
     architecture_id: str | None,
     payload: ArchitecturePayload | None,
+    account_id: str,
 ) -> tuple[ArchitectureSpec, str | None]:
     if architecture_id:
-        row = repository.get_architecture(session, architecture_id)
+        row = repository.get_architecture(
+            session, architecture_id, account_id=account_id
+        )
         if row is None:
             raise HTTPException(status_code=404, detail="architecture not found")
         return ArchitectureSpec.model_validate(row.spec), row.id
@@ -69,14 +79,20 @@ def _simulation_meta(row) -> dict[str, Any]:
 def create_simulation(
     payload: SimulationCreateRequest,
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
     if payload.scenario.requests > settings.max_inline_requests:
         raise HTTPException(
             status_code=422,
             detail=f"requests must be <= {settings.max_inline_requests}",
         )
+    # 402 before any work is queued. Variable cost, so it is checked here
+    # rather than in a dependency that cannot see the request body.
+    enforce_credits(
+        session, account, credits_for_requests(payload.scenario.requests)
+    )
     architecture, architecture_id = _resolve_architecture(
-        session, payload.architecture_id, payload.architecture
+        session, payload.architecture_id, payload.architecture, account.account_id
     )
     report = validate_architecture(architecture, payload.scenario.injections)
     if not report.valid:
@@ -92,7 +108,10 @@ def create_simulation(
     if not runner.has_capacity():
         raise HTTPException(
             status_code=429,
-            detail="simulation capacity saturated; retry shortly",
+            detail={
+                "code": "capacity_saturated",
+                "message": "simulation capacity saturated; retry shortly",
+            },
             headers={"Retry-After": "5"},
         )
     row = repository.create_simulation(
@@ -101,6 +120,8 @@ def create_simulation(
         scenario=payload.scenario,
         name=payload.name,
         architecture_id=architecture_id,
+        account_id=account.account_id,
+        reserve_credits=not account.local,
     )
     try:
         runner.submit(row.id)
@@ -108,7 +129,10 @@ def create_simulation(
         repository.mark_failed(session, row.id, "queue full at admission")
         raise HTTPException(
             status_code=429,
-            detail="simulation capacity saturated; retry shortly",
+            detail={
+                "code": "capacity_saturated",
+                "message": "simulation capacity saturated; retry shortly",
+            },
             headers={"Retry-After": "5"},
         ) from exc
     return {
@@ -126,6 +150,7 @@ def list_simulations(
     status: str | None = Query(None, pattern="^(queued|running|completed|failed)$"),
     architecture_id: str | None = None,
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
     rows = repository.list_simulations(
         session,
@@ -133,6 +158,7 @@ def list_simulations(
         offset=offset,
         status=status,
         architecture_id=architecture_id,
+        account_id=account.account_id,
     )
     items = []
     for row in rows:
@@ -147,7 +173,9 @@ def list_simulations(
         )
     return {
         "items": items,
-        "total": repository.count_simulations(session, status),
+        "total": repository.count_simulations(
+            session, status, account_id=account.account_id
+        ),
         "limit": limit,
         "offset": offset,
     }
@@ -155,9 +183,13 @@ def list_simulations(
 
 @router.get("/comparisons")
 def list_comparisons(
-    limit: int = Query(20, ge=1, le=100), session: Session = Depends(get_session)
+    limit: int = Query(20, ge=1, le=100),
+    session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
-    rows = repository.list_comparisons(session, limit=limit)
+    rows = repository.list_comparisons(
+        session, limit=limit, account_id=account.account_id
+    )
     return {
         "items": [
             {
@@ -174,8 +206,14 @@ def list_comparisons(
 
 
 @router.get("/comparisons/{comparison_id}")
-def get_comparison(comparison_id: str, session: Session = Depends(get_session)):
-    row = repository.get_comparison(session, comparison_id)
+def get_comparison(
+    comparison_id: str,
+    session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
+):
+    row = repository.get_comparison(
+        session, comparison_id, account_id=account.account_id
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="comparison not found")
     return {"comparison": row.result, "id": row.id, "created_at": row.created_at}
@@ -187,8 +225,11 @@ def get_simulation(
     include_timeline: bool = False,
     include_requests: bool = False,
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
-    row = repository.get_simulation(session, simulation_id)
+    row = repository.get_simulation(
+        session, simulation_id, account_id=account.account_id
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="simulation not found")
     response: dict[str, Any] = {"simulation": _simulation_meta(row), "result": None}
@@ -216,8 +257,11 @@ def get_events(
     types: str | None = Query(None, description="comma-separated event types"),
     severity: str | None = Query(None, pattern="^(info|warning|error|success)$"),
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
-    row = repository.get_simulation(session, simulation_id)
+    row = repository.get_simulation(
+        session, simulation_id, account_id=account.account_id
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="simulation not found")
     if not row.result:
@@ -252,8 +296,11 @@ def get_requests(
     success: bool | None = None,
     failed_node: str | None = None,
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
-    row = repository.get_simulation(session, simulation_id)
+    row = repository.get_simulation(
+        session, simulation_id, account_id=account.account_id
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="simulation not found")
     if not row.result:
@@ -278,6 +325,7 @@ def get_requests(
 def compare(
     payload: CompareRequest,
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
     if payload.scenario.requests > settings.max_compare_requests:
         raise HTTPException(
@@ -285,15 +333,24 @@ def compare(
             detail=f"comparison requests must be <= {settings.max_compare_requests}",
         )
     architecture_a, _ = _resolve_architecture(
-        session, payload.architecture_a_id, payload.architecture_a
+        session, payload.architecture_a_id, payload.architecture_a, account.account_id
     )
     architecture_b, _ = _resolve_architecture(
-        session, payload.architecture_b_id, payload.architecture_b
+        session, payload.architecture_b_id, payload.architecture_b, account.account_id
     )
+    # Bill measured (post-warmup) requests per arm, not the requested size.
+    measured_per_arm = billable_requests(
+        payload.scenario.requests, payload.scenario.warmup_requests
+    )
+    cost = credits_for_comparison(measured_per_arm, measured_per_arm)
+    enforce_credits(session, account, cost)
     if _compare_slots is not None and not _compare_slots.acquire(blocking=False):
         raise HTTPException(
             status_code=503,
-            detail="comparison capacity saturated; retry shortly",
+            detail={
+                "code": "comparison_busy",
+                "message": "comparison capacity saturated; retry shortly",
+            },
             headers={"Retry-After": "5"},
         )
     try:
@@ -311,6 +368,14 @@ def compare(
             name=result.name,
             scenario=payload.scenario,
             result=result.model_dump(mode="json"),
+            account_id=account.account_id,
+            bill=not account.local,
+            credits=cost,
+            requests=measured_per_arm * 2,
+            config_sha256=hash_config(
+                architecture_a.model_dump(mode="json"),
+                payload.scenario.model_dump(mode="json"),
+            ),
         )
     finally:
         if _compare_slots is not None:

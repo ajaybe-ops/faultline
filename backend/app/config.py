@@ -104,6 +104,45 @@ class Settings:
         default_factory=lambda: max(0, _int("FAULTLINE_DB_POOL_RECYCLE", 1800))
     )
 
+    # --- billing / auth --------------------------------------------------
+    # Master switch. 0 = open-source behaviour: no accounts, no quota, no
+    # outbound billing calls. Every billing path early-returns on this.
+    auth_enabled: bool = field(
+        default_factory=lambda: _bool("FAULTLINE_AUTH_ENABLED", False)
+    )
+    clerk_jwks_url: str = field(
+        default_factory=lambda: os.getenv("CLERK_JWKS_URL", "")
+    )
+    clerk_issuer: str = field(
+        default_factory=lambda: os.getenv("CLERK_ISSUER", "")
+    )
+    stripe_secret_key: str = field(
+        default_factory=lambda: os.getenv("STRIPE_SECRET_KEY", "")
+    )
+    stripe_webhook_secret: str = field(
+        default_factory=lambda: os.getenv("STRIPE_WEBHOOK_SECRET", "")
+    )
+    stripe_pro_price_id: str = field(
+        default_factory=lambda: os.getenv("STRIPE_PRO_PRICE_ID", "")
+    )
+    stripe_team_price_id: str = field(
+        default_factory=lambda: os.getenv("STRIPE_TEAM_PRICE_ID", "")
+    )
+    stripe_meter_event_name: str = field(
+        default_factory=lambda: os.getenv(
+            "STRIPE_METER_EVENT_NAME", "faultline_simulation_credits"
+        )
+    )
+    billing_return_url: str = field(
+        default_factory=lambda: os.getenv(
+            "FAULTLINE_BILLING_RETURN_URL",
+            "http://localhost:3000/settings/billing",
+        )
+    )
+    credits_per_block: int = field(
+        default_factory=lambda: max(1, _int("FAULTLINE_CREDITS_PER_BLOCK", 500))
+    )
+
     auto_create_tables: bool = field(
         default_factory=lambda: _bool("FAULTLINE_AUTO_CREATE_TABLES", True)
     )

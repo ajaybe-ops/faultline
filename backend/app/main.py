@@ -16,7 +16,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .api import architectures, examples, overview, reports, simulations
+from .api import account, architectures, billing, examples, overview, reports, simulations
+from .billing import metering
 from .config import settings
 from .services import runner
 from .services.database import init_db
@@ -31,10 +32,15 @@ logging.basicConfig(
 async def lifespan(_app: FastAPI):
     if settings.auto_create_tables:
         init_db()
+    stop_forwarder = None
+    if settings.auth_enabled and settings.stripe_secret_key:
+        stop_forwarder = metering.start_forwarder()
     logging.getLogger("faultline").info(
         "FAULTLINE API %s started · db=%s", settings.version, settings.database_url
     )
     yield
+    if stop_forwarder is not None:
+        stop_forwarder.set()
     runner.shutdown()
 
 
@@ -62,6 +68,8 @@ app.add_middleware(
     expose_headers=["Content-Disposition"],
 )
 
+app.include_router(account.router)
+app.include_router(billing.router)
 app.include_router(architectures.router)
 app.include_router(simulations.router)
 app.include_router(reports.router)

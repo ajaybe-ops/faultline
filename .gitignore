@@ -53,3 +53,4 @@ desktop.ini
 # Misc
 lint.txt
 *.log
+*.db.bak

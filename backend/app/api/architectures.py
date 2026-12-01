@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from ..billing.paywall import AccountContext, current_account
 from ..engine.models import ArchitectureSpec, InjectionSpec
 from ..engine.validation import validate_architecture
 from ..services import repository
@@ -35,8 +36,11 @@ def list_architectures(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
-    rows = repository.list_architectures(session, limit=limit, offset=offset)
+    rows = repository.list_architectures(
+        session, limit=limit, offset=offset, account_id=account.account_id
+    )
     items = []
     for row in rows:
         spec = _spec_from_row(row)
@@ -58,7 +62,7 @@ def list_architectures(
         )
     return {
         "items": items,
-        "total": repository.count_architectures(session),
+        "total": repository.count_architectures(session, account_id=account.account_id),
         "limit": limit,
         "offset": offset,
     }
@@ -68,12 +72,14 @@ def list_architectures(
 def create_architecture(
     payload: ArchitecturePayload,
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
     spec = _to_spec(payload)
+    # IDs are globally unique in the table, so the existence check is unscoped.
     if repository.get_architecture(session, spec.id) is not None:
         raise HTTPException(status_code=409, detail="architecture id already exists")
     report = validate_architecture(spec)
-    row = repository.create_architecture(session, spec)
+    row = repository.create_architecture(session, spec, account_id=account.account_id)
     return {
         "architecture": _spec_from_row(row).model_dump(mode="json"),
         "validation": report.model_dump(mode="json"),
@@ -88,8 +94,14 @@ def validate_unsaved(payload: ArchitectureValidateRequest):
 
 
 @router.get("/{architecture_id}")
-def get_architecture(architecture_id: str, session: Session = Depends(get_session)):
-    row = repository.get_architecture(session, architecture_id)
+def get_architecture(
+    architecture_id: str,
+    session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
+):
+    row = repository.get_architecture(
+        session, architecture_id, account_id=account.account_id
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="architecture not found")
     spec = _spec_from_row(row)
@@ -105,14 +117,19 @@ def update_architecture(
     architecture_id: str,
     payload: ArchitecturePayload,
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
-    existing = repository.get_architecture(session, architecture_id)
+    existing = repository.get_architecture(
+        session, architecture_id, account_id=account.account_id
+    )
     if existing is None:
         raise HTTPException(status_code=404, detail="architecture not found")
     spec = _to_spec(payload, architecture_id=architecture_id)
     spec.created_at = existing.created_at
     report = validate_architecture(spec)
-    row = repository.update_architecture(session, architecture_id, spec)
+    row = repository.update_architecture(
+        session, architecture_id, spec, account_id=account.account_id
+    )
     return {
         "architecture": _spec_from_row(row).model_dump(mode="json"),
         "validation": report.model_dump(mode="json"),
@@ -120,8 +137,14 @@ def update_architecture(
 
 
 @router.delete("/{architecture_id}", status_code=204)
-def delete_architecture(architecture_id: str, session: Session = Depends(get_session)):
-    if not repository.delete_architecture(session, architecture_id):
+def delete_architecture(
+    architecture_id: str,
+    session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
+):
+    if not repository.delete_architecture(
+        session, architecture_id, account_id=account.account_id
+    ):
         raise HTTPException(status_code=404, detail="architecture not found")
     return None
 
@@ -131,8 +154,11 @@ def validate_saved(
     architecture_id: str,
     injections: list[InjectionSpec] | None = None,
     session: Session = Depends(get_session),
+    account: AccountContext = Depends(current_account),
 ):
-    row = repository.get_architecture(session, architecture_id)
+    row = repository.get_architecture(
+        session, architecture_id, account_id=account.account_id
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="architecture not found")
     report = validate_architecture(_spec_from_row(row), injections or [])

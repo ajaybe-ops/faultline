@@ -1,3 +1,4 @@
+import { QUOTA_EXCEEDED_EVENT } from "./billing-events";
 import type {
   Architecture,
   ArchitectureListItem,
@@ -147,6 +148,18 @@ async function parseError(response: Response): Promise<ApiError> {
   );
 }
 
+function authHeaders(): Record<string, string> {
+  // Cloud builds set this after sign-in. The OSS build never has a token, so
+  // it sends exactly the same request as before billing existed.
+  if (typeof window === "undefined") return {};
+  try {
+    const token = window.localStorage.getItem("faultline_token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -155,6 +168,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       cache: "no-store",
       headers: {
         Accept: "application/json",
+        ...authHeaders(),
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
         ...init?.headers,
       },
@@ -168,7 +182,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
   if (!response.ok) {
-    throw await parseError(response);
+    const error = await parseError(response);
+    if (response.status === 402 && typeof window !== "undefined") {
+      // Let the upgrade dialog react without every caller handling 402.
+      window.dispatchEvent(
+        new CustomEvent(QUOTA_EXCEEDED_EVENT, { detail: error.details }),
+      );
+    }
+    throw error;
   }
   if (response.status === 204) {
     return undefined as T;
@@ -176,10 +197,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** Shared request helper for modules, such as billing, that own their types. */
+export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(path, init);
+}
+
 async function requestText(path: string): Promise<string> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, { cache: "no-store" });
+    response = await fetch(`${API_BASE}${path}`, {
+      cache: "no-store",
+      headers: authHeaders(),
+    });
   } catch (error) {
     throw new ApiError(0, "network_error", `Cannot reach the FAULTLINE API at ${API_BASE}.`, error);
   }
