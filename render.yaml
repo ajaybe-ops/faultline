@@ -10,7 +10,9 @@ services:
     rootDir: backend
     plan: free
     region: oregon
-    buildCommand: pip install -r requirements.txt && alembic upgrade head && python -m app.seed --if-empty
+    # Cloud requirements (stripe, PyJWT) are installed for the hosted build.
+    # The OSS install only needs requirements.txt.
+    buildCommand: pip install -r requirements.txt -r requirements-cloud.txt && alembic upgrade head && python -m app.seed --if-empty
     # $WEB_CONCURRENCY and $PORT are expanded by Render's shell.
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers ${WEB_CONCURRENCY:-1}
     healthCheckPath: /api/health

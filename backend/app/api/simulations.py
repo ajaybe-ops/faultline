@@ -87,9 +87,15 @@ def create_simulation(
             detail=f"requests must be <= {settings.max_inline_requests}",
         )
     # 402 before any work is queued. Variable cost, so it is checked here
-    # rather than in a dependency that cannot see the request body.
+    # rather than in a dependency that cannot see the request body. Bill the
+    # same measured size the reservation will use, so a run that fits the
+    # remaining quota is not refused because warmup was counted twice.
     enforce_credits(
-        session, account, credits_for_requests(payload.scenario.requests)
+        session,
+        account,
+        credits_for_requests(
+            billable_requests(payload.scenario.requests, payload.scenario.warmup_requests)
+        ),
     )
     architecture, architecture_id = _resolve_architecture(
         session, payload.architecture_id, payload.architecture, account.account_id

@@ -393,6 +393,11 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for exact steps and environment val
 [docs/PRODUCTION.md](docs/PRODUCTION.md) for the Render/Vercel runbook, CORS configuration, and the
 load-test and bottleneck analysis.
 
+Cloud billing (Clerk + Stripe) is implemented but inert unless `FAULTLINE_AUTH_ENABLED=1`; the OSS
+install stays free and identical. See [docs/PHASE1_VERIFICATION.md](docs/PHASE1_VERIFICATION.md) for
+what was verified locally and [docs/BILLING_LAUNCH.md](docs/BILLING_LAUNCH.md) for the
+credential-gated deploy, Stripe test, and launch runbook (Phases 2–4 are **not executed**).
+
 ## Remediation experiment
 
 [`ops/`](ops/README.md) contains a reproducible seed-42 A/B experiment that fixes a single-point
