@@ -1,0 +1,276 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #08090b;
+  --surface: #0c0e11;
+  --panel: #101318;
+  --panel-2: #151a21;
+  --line: #222831;
+  --line-2: #2e3542;
+  --ink: #e7eaf0;
+  --muted: #8e96a6;
+  --faint: #5c6474;
+  --accent: #ff6a2b;
+  --cyan: #3ad4e8;
+  --green: #3ee6a0;
+  --red: #ff4d5e;
+  --amber: #ffb547;
+  color-scheme: dark;
+}
+
+* {
+  border-color: var(--line);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(255, 106, 43, 0.28);
+  color: #fff;
+}
+
+*:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Scrollbars ------------------------------------------------------------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2b323d transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: #2b323d;
+  border-radius: 999px;
+  border: 2px solid var(--bg);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #3a4350;
+}
+
+/* Application chrome ----------------------------------------------------- */
+.workspace-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.panel {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.022), rgba(255, 255, 255, 0) 44px),
+    var(--panel);
+  border: 1px solid var(--line);
+}
+
+.panel-flat {
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.panel-inset {
+  background: #0a0c0f;
+  border: 1px solid #1b2028;
+}
+
+.hairline {
+  border-color: var(--line);
+}
+
+.label-xs {
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mono {
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric {
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.eyebrow {
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Status colors ---------------------------------------------------------- */
+.status-healthy { color: var(--green); }
+.status-degraded { color: var(--amber); }
+.status-failed { color: var(--red); }
+.status-recovering { color: var(--cyan); }
+.status-isolated { color: #ff8791; }
+
+/* React Flow overrides --------------------------------------------------- */
+.react-flow {
+  --xy-background-color: #08090b;
+  --xy-edge-stroke: #3a4350;
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-connectionline-stroke: var(--accent);
+  --xy-node-border-radius: 2px;
+  --xy-handle-background-color: #0b0d10;
+  --xy-handle-border-color: #3c4553;
+  --xy-minimap-background-color: #0b0d10;
+  --xy-controls-button-background-color: #12161c;
+  --xy-controls-button-color: #c5cbd6;
+  --xy-controls-button-border-color: #242b35;
+  --xy-selection-background-color: rgba(255, 106, 43, 0.08);
+  --xy-selection-border: 1px dashed rgba(255, 106, 43, 0.7);
+}
+
+.react-flow__attribution {
+  background: transparent !important;
+  color: #3f4753 !important;
+  font-size: 9px !important;
+}
+
+.react-flow__controls {
+  box-shadow: none !important;
+  border: 1px solid #242b35;
+}
+
+.react-flow__controls-button {
+  border-bottom: 1px solid #242b35 !important;
+}
+
+.react-flow__minimap {
+  border: 1px solid #242b35;
+  opacity: 0.75;
+}
+
+.react-flow__edge-path {
+  stroke-width: 1.25;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.react-flow__node {
+  font-family: "Inter Variable", Inter, sans-serif;
+}
+
+.react-flow__node.selected > div {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px rgba(255, 106, 43, 0.35), 0 0 28px -12px rgba(255, 106, 43, 0.65);
+}
+
+.react-flow__handle {
+  width: 7px;
+  height: 7px;
+  border-width: 1px;
+}
+
+/* Subtle scanline for hero surfaces -------------------------------------- */
+.scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(255, 255, 255, 0.012) 3px,
+    rgba(255, 255, 255, 0.012) 4px
+  );
+}
+
+/* Tables ----------------------------------------------------------------- */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.data-table th {
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 500;
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #1b2028;
+  vertical-align: middle;
+}
+.data-table tbody tr {
+  transition: background 120ms ease;
+}
+.data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+/* Print ------------------------------------------------------------------ */
+@media print {
+  body {
+    background: white !important;
+    color: #111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-panel {
+    border: 1px solid #ddd !important;
+    background: white !important;
+    color: #111 !important;
+    break-inside: avoid;
+  }
+  .print-text {
+    color: #111 !important;
+  }
+}

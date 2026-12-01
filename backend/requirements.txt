@@ -1,0 +1,10 @@
+# FAULTLINE API runtime dependencies.
+# SQLAlchemy is pinned below 2.1: the 2.1 Windows wheel is blocked in some
+# environments, and the ORM surface used here is fully supported on 2.0.
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4
+SQLAlchemy==2.0.58
+networkx==3.7
+alembic==1.20.1
+psycopg[binary]>=3.2,<4
