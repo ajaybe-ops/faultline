@@ -189,8 +189,9 @@ early-return `null` for a loopback `API_BASE`, so they cannot accidentally show
    validated (`pro`/`team`) before selecting a price, so a typo cannot open a
    checkout for the wrong plan.
 
-All fixes are covered by the existing suite (48 passed). No billing behavior was
-changed beyond these corrections.
+All fixes keep the suite green (48 passed). The credit-math and reservation
+lifecycle fixes are covered by `test_billing.py`; the checkout-plan validation
+and the config-hash fix are not separately unit-tested.
 
 ---
 
