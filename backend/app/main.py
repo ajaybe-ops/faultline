@@ -52,6 +52,10 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),
+    # Vercel preview deployments get a new hostname on every push. Set
+    # FAULTLINE_CORS_ORIGIN_REGEX to allow that family without listing each
+    # URL, e.g. ^https://faultline(-[a-z0-9-]+)?\.vercel\.app$
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -111,7 +115,11 @@ async def http_exception_handler(_request: Request, exc: StarletteHTTPException)
                 "message": str(detail),
             }
         }
-    return JSONResponse(status_code=exc.status_code, content=jsonable_encoder(body))
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=jsonable_encoder(body),
+        headers=exc.headers,
+    )
 
 
 @app.exception_handler(Exception)

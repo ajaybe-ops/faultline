@@ -1,4 +1,9 @@
-"""Background execution of simulations with persisted progress."""
+"""Background execution of simulations with persisted progress.
+
+Admission control is deliberate: the executor queue is bounded, so a viral
+burst of "Run Simulation" clicks returns 429 instead of growing an unbounded
+work queue that eventually exhausts memory. Each uvicorn worker owns one pool.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +21,11 @@ from .database import SessionLocal
 
 logger = logging.getLogger("faultline.runner")
 
+
+class QueueFullError(RuntimeError):
+    """Raised when the simulation admission queue is full."""
+
+
 _executor = ThreadPoolExecutor(
     max_workers=max(1, settings.simulation_workers),
     thread_name_prefix="faultline-sim",
@@ -24,8 +34,21 @@ _active: set[str] = set()
 _lock = threading.Lock()
 
 
-def submit(simulation_id: str) -> None:
+def has_capacity() -> bool:
+    limit = settings.simulation_queue_limit
+    if limit <= 0:
+        return True
     with _lock:
+        return len(_active) < limit
+
+
+def submit(simulation_id: str) -> None:
+    limit = settings.simulation_queue_limit
+    with _lock:
+        if limit > 0 and len(_active) >= limit:
+            raise QueueFullError(
+                f"simulation queue is full ({limit} in flight); retry shortly"
+            )
         _active.add(simulation_id)
     _executor.submit(_run, simulation_id)
 

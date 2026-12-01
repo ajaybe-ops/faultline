@@ -219,3 +219,22 @@ def test_validation_errors_are_structured(client):
     body = response.json()
     assert body["error"]["code"] == "validation_error"
     assert body["error"]["details"]
+
+
+def test_simulation_admission_returns_429_when_saturated(client, monkeypatch):
+    from app.api import simulations as simulations_api
+
+    bundle = basic_rag()
+    payload = {
+        "architecture": {
+            "name": bundle.architecture.name,
+            "nodes": [n.model_dump(mode="json") for n in bundle.architecture.nodes],
+            "edges": [e.model_dump(mode="json") for e in bundle.architecture.edges],
+        },
+        "scenario": _small_scenario(requests=5),
+    }
+    monkeypatch.setattr(simulations_api.runner, "has_capacity", lambda: False)
+    response = client.post("/api/simulations", json=payload)
+    assert response.status_code == 429
+    assert response.headers.get("retry-after") == "5"
+    assert "capacity" in response.json()["error"]["message"]

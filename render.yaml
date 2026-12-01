@@ -1,28 +1,73 @@
-# Render blueprint for the FAULTLINE API and database.
-# Deploy the Next.js frontend separately on Vercel (see README).
+# Render blueprint: FAULTLINE API + PostgreSQL.
+# Deploy the Next.js frontend separately on Vercel (see docs/PRODUCTION.md).
+#
+# The build applies Alembic migrations and seeds example data only when the
+# database is empty, so redeploys never duplicate or wipe data.
 services:
   - type: web
     name: faultline-api
     runtime: python
     rootDir: backend
     plan: free
-    buildCommand: pip install -r requirements.txt && alembic upgrade head && python -m app.seed
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    region: oregon
+    buildCommand: pip install -r requirements.txt && alembic upgrade head && python -m app.seed --if-empty
+    # $WEB_CONCURRENCY and $PORT are expanded by Render's shell.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers ${WEB_CONCURRENCY:-1}
     healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
-        value: 3.12.7
+        value: "3.12.7"
+
+      # --- database -----------------------------------------------------
       - key: DATABASE_URL
         fromDatabase:
           name: faultline-db
           property: connectionString
-      - key: FAULTLINE_CORS_ORIGINS
-        sync: false
+      # Alembic owns the schema in production.
       - key: FAULTLINE_AUTO_CREATE_TABLES
         value: "0"
+
+      # --- CORS ---------------------------------------------------------
+      # Set this to your exact production origin after Vercel is live, e.g.
+      # https://faultline.vercel.app (comma-separated, no trailing slash).
+      - key: FAULTLINE_CORS_ORIGINS
+        sync: false
+      # Allow Vercel preview deployments such as faultline-git-main-*.vercel.app.
+      - key: FAULTLINE_CORS_ORIGIN_REGEX
+        value: "^https://faultline(-[a-z0-9-]+)?\\.vercel\\.app$"
+
+      # --- process / load -------------------------------------------------
+      # Total simulation threads = WEB_CONCURRENCY * FAULTLINE_SIM_WORKERS.
+      # Keep that product at or below the instance vCPU count.
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: FAULTLINE_SIM_WORKERS
+        value: "2"
+      - key: FAULTLINE_SIM_QUEUE_LIMIT
+        value: "128"
+      - key: FAULTLINE_COMPARE_CONCURRENCY
+        value: "2"
+      - key: FAULTLINE_MAX_INLINE_REQUESTS
+        value: "5000"
+      - key: FAULTLINE_MAX_COMPARE_REQUESTS
+        value: "1000"
+
+      # --- database pool --------------------------------------------------
+      # Total connections = WEB_CONCURRENCY * (pool + overflow) = 2 * 10 = 20.
+      # Keep this below the Render Postgres connection limit.
+      - key: FAULTLINE_DB_POOL_SIZE
+        value: "5"
+      - key: FAULTLINE_DB_MAX_OVERFLOW
+        value: "5"
+      - key: FAULTLINE_DB_POOL_TIMEOUT
+        value: "30"
+      - key: FAULTLINE_DB_POOL_RECYCLE
+        value: "1800"
 
 databases:
   - name: faultline-db
     databaseName: faultline
     user: faultline
     plan: free
+    region: oregon

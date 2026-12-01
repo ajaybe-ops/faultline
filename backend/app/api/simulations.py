@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -16,6 +17,14 @@ from ..services.database import get_session
 from .schemas import ArchitecturePayload, CompareRequest, SimulationCreateRequest
 
 router = APIRouter(prefix="/api/simulations", tags=["simulations"])
+
+# Comparisons run inline and are CPU-bound. Bound how many can run at once in
+# this process; extra requests get 503 instead of contending for the GIL.
+_compare_slots = (
+    threading.BoundedSemaphore(settings.compare_concurrency)
+    if settings.compare_concurrency > 0
+    else None
+)
 
 
 def _payload_to_spec(payload: ArchitecturePayload) -> ArchitectureSpec:
@@ -80,6 +89,12 @@ def create_simulation(
                 "warnings": [issue.model_dump() for issue in report.warnings],
             },
         )
+    if not runner.has_capacity():
+        raise HTTPException(
+            status_code=429,
+            detail="simulation capacity saturated; retry shortly",
+            headers={"Retry-After": "5"},
+        )
     row = repository.create_simulation(
         session,
         architecture=architecture,
@@ -87,7 +102,15 @@ def create_simulation(
         name=payload.name,
         architecture_id=architecture_id,
     )
-    runner.submit(row.id)
+    try:
+        runner.submit(row.id)
+    except runner.QueueFullError as exc:
+        repository.mark_failed(session, row.id, "queue full at admission")
+        raise HTTPException(
+            status_code=429,
+            detail="simulation capacity saturated; retry shortly",
+            headers={"Retry-After": "5"},
+        ) from exc
     return {
         "simulation": _simulation_meta(row),
         "warnings": [issue.model_dump() for issue in report.warnings],
@@ -267,19 +290,29 @@ def compare(
     architecture_b, _ = _resolve_architecture(
         session, payload.architecture_b_id, payload.architecture_b
     )
-    try:
-        result = compare_architectures(
-            architecture_a,
-            architecture_b,
-            payload.scenario,
-            name=payload.name,
+    if _compare_slots is not None and not _compare_slots.acquire(blocking=False):
+        raise HTTPException(
+            status_code=503,
+            detail="comparison capacity saturated; retry shortly",
+            headers={"Retry-After": "5"},
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    row = repository.save_comparison(
-        session,
-        name=result.name,
-        scenario=payload.scenario,
-        result=result.model_dump(mode="json"),
-    )
+    try:
+        try:
+            result = compare_architectures(
+                architecture_a,
+                architecture_b,
+                payload.scenario,
+                name=payload.name,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        row = repository.save_comparison(
+            session,
+            name=result.name,
+            scenario=payload.scenario,
+            result=result.model_dump(mode="json"),
+        )
+    finally:
+        if _compare_slots is not None:
+            _compare_slots.release()
     return {"comparison": result.model_dump(mode="json"), "id": row.id}

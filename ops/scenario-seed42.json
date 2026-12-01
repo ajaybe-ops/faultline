@@ -1,0 +1,41 @@
+{
+  "name": "Vector DB outage + LLM timeout",
+  "description": "Primary vector DB is unavailable for 12 s while the primary LLM times out 90% of calls for 14 s. The fallback must be reachable inside the request deadline and retrieval must survive the outage.",
+  "seed": 42,
+  "requests": 520,
+  "arrival_rate_rps": 20.0,
+  "duration_s": 40.0,
+  "request_timeout_ms": 12000.0,
+  "warmup_requests": 20,
+  "query_working_set": 4096,
+  "injections": [
+    {
+      "id": "inj-vdb-down",
+      "kind": "db_unavailable",
+      "target": "vdb",
+      "label": "Primary vector DB unavailable",
+      "severity": 1.0,
+      "probability": 1.0,
+      "start_s": 4.0,
+      "duration_s": 12.0,
+      "recovery": "step",
+      "recovery_s": 0.0,
+      "chain": [],
+      "stagger_s": 0.5
+    },
+    {
+      "id": "inj-llm-timeout",
+      "kind": "timeout",
+      "target": "llm",
+      "label": "Primary LLM timeout storm",
+      "severity": 0.9,
+      "probability": 1.0,
+      "start_s": 4.0,
+      "duration_s": 14.0,
+      "recovery": "step",
+      "recovery_s": 0.0,
+      "chain": [],
+      "stagger_s": 0.5
+    }
+  ]
+}

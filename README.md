@@ -313,8 +313,17 @@ curl -X POST http://127.0.0.1:8000/api/simulations \
 | --- | --- | --- | --- |
 | `FAULTLINE_DATABASE_URL` | `sqlite:///./faultline.db` | API, Alembic | Any SQLAlchemy URL |
 | `DATABASE_URL` | — | API, Alembic | Fallback; `postgres://` and `postgresql://` are normalized to psycopg 3 |
-| `FAULTLINE_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | API | Comma-separated |
-| `FAULTLINE_SIM_WORKERS` | `2` | API | Background simulation threads |
+| `FAULTLINE_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | API | Comma-separated exact origins |
+| `FAULTLINE_CORS_ORIGIN_REGEX` | unset | API | Regex for changing hosts (Vercel previews) |
+| `FAULTLINE_SIM_WORKERS` | `2` | API | Background simulation threads per process |
+| `FAULTLINE_SIM_QUEUE_LIMIT` | `256` | API | Max in-flight runs per process before `429` |
+| `FAULTLINE_COMPARE_CONCURRENCY` | `2` | API | Simultaneous comparisons before `503` |
+| `FAULTLINE_MAX_INLINE_REQUESTS` | `20000` | API | Per-run request cap |
+| `FAULTLINE_MAX_COMPARE_REQUESTS` | `2000` | API | Per-arm comparison cap |
+| `FAULTLINE_DB_POOL_SIZE` | `5` | API | PostgreSQL pool per worker |
+| `FAULTLINE_DB_MAX_OVERFLOW` | `10` | API | PostgreSQL overflow per worker |
+| `FAULTLINE_DB_POOL_TIMEOUT` | `30` | API | Seconds to wait for a connection |
+| `FAULTLINE_DB_POOL_RECYCLE` | `1800` | API | Recycle connections after this many seconds |
 | `FAULTLINE_AUTO_CREATE_TABLES` | `true` | API | Set `0` when migrations own the schema |
 | `NEXT_PUBLIC_FAULTLINE_API` | `http://localhost:8000` | Frontend | Baked in at build time |
 
@@ -365,7 +374,8 @@ faultline/
     components/       design system, charts, React Flow canvas, inspectors
     lib/              API client, graph analysis, formatting, hooks, types
     e2e/              Playwright specs
-  docs/               architecture, deployment, API notes, screenshots
+  docs/               architecture, deployment, production, API notes, screenshots
+  ops/                seed-42 remediation experiment (A/B JSON, applier, scripts)
   docker-compose.yml  API + web + PostgreSQL
   render.yaml         API blueprint for Render
 ```
@@ -379,7 +389,16 @@ faultline/
 - **Database:** PostgreSQL in production (`DATABASE_URL`); SQLite remains the zero-setup local
   default.
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for exact steps and environment values.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for exact steps and environment values, and
+[docs/PRODUCTION.md](docs/PRODUCTION.md) for the Render/Vercel runbook, CORS configuration, and the
+load-test and bottleneck analysis.
+
+## Remediation experiment
+
+[`ops/`](ops/README.md) contains a reproducible seed-42 A/B experiment that fixes a single-point
+vector database and a deadline-starved LLM fallback. It includes both architecture JSON files, the
+shared scenario, an applier that adapts the patch to your own export, and the measured acceptance
+gates (99.6% vs 50.2% success in the shipped run).
 
 ## Data provenance and limitations
 

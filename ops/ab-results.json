@@ -1,0 +1,411 @@
+{
+  "note": "Simulated engine output. Seed 42. Reproducible with the same architecture JSON and scenario JSON.",
+  "validation": {
+    "a": {
+      "valid": true,
+      "errors": [],
+      "warnings": [
+        {
+          "code": "fallback_same_domain",
+          "message": "'LLM Provider' falls back to 'LLM Fallback Provider' in the same failure domain 'llm'. Correlated outages will defeat the fallback.",
+          "node_id": "llm",
+          "edge_id": null
+        }
+      ],
+      "stats": {
+        "components": 7,
+        "connections": 5,
+        "entry_points": [
+          "gateway",
+          "llm_backup"
+        ],
+        "terminals": [
+          "validator"
+        ],
+        "max_depth": 5,
+        "critical_path": [
+          "gateway",
+          "embedding",
+          "vdb",
+          "retriever",
+          "llm",
+          "validator"
+        ],
+        "critical_path_ms": 712.0,
+        "components_with_breaker": 1,
+        "components_with_fallback": 1,
+        "components_with_retry": 3,
+        "failure_domains": [
+          "llm"
+        ]
+      }
+    },
+    "b": {
+      "valid": true,
+      "errors": [],
+      "warnings": [],
+      "stats": {
+        "components": 9,
+        "connections": 8,
+        "entry_points": [
+          "gateway",
+          "llm_backup"
+        ],
+        "terminals": [
+          "validator"
+        ],
+        "max_depth": 6,
+        "critical_path": [
+          "gateway",
+          "embedding",
+          "vdb",
+          "cache",
+          "retriever",
+          "llm",
+          "validator"
+        ],
+        "critical_path_ms": 720.0,
+        "components_with_breaker": 2,
+        "components_with_fallback": 1,
+        "components_with_retry": 3,
+        "failure_domains": [
+          "cache",
+          "llm-fallback",
+          "llm-primary",
+          "retrieval",
+          "vdb-primary",
+          "vdb-replica"
+        ]
+      }
+    }
+  },
+  "runs": [
+    {
+      "label": "A @ 8000 ms (original)",
+      "seed": 42,
+      "requests_measured": 500,
+      "failed": 265,
+      "success_rate": 0.47,
+      "resilience_score": 47.0,
+      "recovery_time_ms": 2546.4,
+      "p95_ms": 6333.41,
+      "degraded_successes": 0,
+      "failed_components": [
+        "llm_backup"
+      ],
+      "fallback_activations": 0,
+      "vdb_fatal_requests": 246,
+      "nodes": {
+        "vdb": {
+          "calls": 500,
+          "successes": 254,
+          "failures": 246,
+          "failure_rate": 0.492,
+          "originated": 246,
+          "reasons": {
+            "unavailable": 246
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 41.35,
+          "status": "degraded"
+        },
+        "vdb_replica": {},
+        "cache": {},
+        "retriever": {
+          "calls": 254,
+          "successes": 253,
+          "failures": 1,
+          "failure_rate": 0.0039,
+          "originated": 1,
+          "reasons": {
+            "unavailable": 1
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 22.88,
+          "status": "healthy"
+        },
+        "llm": {
+          "calls": 342,
+          "successes": 236,
+          "failures": 106,
+          "failure_rate": 0.3099,
+          "originated": 106,
+          "reasons": {
+            "unavailable": 2,
+            "timeout": 23,
+            "deadline_exceeded": 17,
+            "queue_timeout": 30,
+            "overloaded": 34
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 4000.0,
+          "status": "recovering"
+        },
+        "llm_backup": {
+          "calls": 17,
+          "successes": 0,
+          "failures": 17,
+          "failure_rate": 1.0,
+          "originated": 17,
+          "reasons": {
+            "deadline_exceeded": 17
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 0.0,
+          "status": "failed"
+        }
+      }
+    },
+    {
+      "label": "A @ 12000 ms",
+      "seed": 42,
+      "requests_measured": 500,
+      "failed": 249,
+      "success_rate": 0.502,
+      "resilience_score": 50.2,
+      "recovery_time_ms": 2546.4,
+      "p95_ms": 6883.22,
+      "degraded_successes": 0,
+      "failed_components": [
+        "llm_backup"
+      ],
+      "fallback_activations": 0,
+      "vdb_fatal_requests": 246,
+      "nodes": {
+        "vdb": {
+          "calls": 500,
+          "successes": 254,
+          "failures": 246,
+          "failure_rate": 0.492,
+          "originated": 246,
+          "reasons": {
+            "unavailable": 246
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 41.35,
+          "status": "degraded"
+        },
+        "vdb_replica": {},
+        "cache": {},
+        "retriever": {
+          "calls": 254,
+          "successes": 253,
+          "failures": 1,
+          "failure_rate": 0.0039,
+          "originated": 1,
+          "reasons": {
+            "unavailable": 1
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 22.88,
+          "status": "healthy"
+        },
+        "llm": {
+          "calls": 348,
+          "successes": 252,
+          "failures": 96,
+          "failure_rate": 0.2759,
+          "originated": 96,
+          "reasons": {
+            "unavailable": 2,
+            "timeout": 24,
+            "deadline_exceeded": 1,
+            "queue_timeout": 34,
+            "overloaded": 35
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 4000.0,
+          "status": "recovering"
+        },
+        "llm_backup": {
+          "calls": 1,
+          "successes": 0,
+          "failures": 1,
+          "failure_rate": 1.0,
+          "originated": 1,
+          "reasons": {
+            "deadline_exceeded": 1
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 0.0,
+          "status": "failed"
+        }
+      }
+    },
+    {
+      "label": "B @ 12000 ms",
+      "seed": 42,
+      "requests_measured": 500,
+      "failed": 2,
+      "success_rate": 0.996,
+      "resilience_score": 99.6,
+      "recovery_time_ms": 27.7,
+      "p95_ms": 3993.98,
+      "degraded_successes": 0,
+      "failed_components": [
+        "llm"
+      ],
+      "fallback_activations": 435,
+      "vdb_fatal_requests": 0,
+      "nodes": {
+        "vdb": {
+          "calls": 468,
+          "successes": 237,
+          "failures": 231,
+          "failure_rate": 0.4936,
+          "originated": 231,
+          "reasons": {
+            "unavailable": 231
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 41.12,
+          "status": "degraded"
+        },
+        "vdb_replica": {
+          "calls": 231,
+          "successes": 231,
+          "failures": 0,
+          "failure_rate": 0.0,
+          "originated": 0,
+          "reasons": {},
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 49.11,
+          "status": "healthy"
+        },
+        "cache": {
+          "calls": 269,
+          "successes": 269,
+          "failures": 0,
+          "failure_rate": 0.0,
+          "originated": 0,
+          "reasons": {},
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 32,
+          "p95_ms": 11.06,
+          "status": "healthy"
+        },
+        "retriever": {
+          "calls": 500,
+          "successes": 499,
+          "failures": 1,
+          "failure_rate": 0.002,
+          "originated": 1,
+          "reasons": {
+            "unavailable": 1
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 21.88,
+          "status": "healthy"
+        },
+        "llm": {
+          "calls": 526,
+          "successes": 64,
+          "failures": 462,
+          "failure_rate": 0.8783,
+          "originated": 63,
+          "reasons": {
+            "unavailable": 3,
+            "timeout": 33,
+            "circuit_open": 399,
+            "queue_timeout": 27
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 435,
+          "cache_hits": 0,
+          "p95_ms": 3000.0,
+          "status": "failed"
+        },
+        "llm_backup": {
+          "calls": 436,
+          "successes": 435,
+          "failures": 1,
+          "failure_rate": 0.0023,
+          "originated": 1,
+          "reasons": {
+            "unavailable": 1
+          },
+          "breaker": "CLOSED",
+          "fallback_activations": 0,
+          "cache_hits": 0,
+          "p95_ms": 1451.89,
+          "status": "healthy"
+        }
+      }
+    }
+  ],
+  "comparison": {
+    "verdict": "B wins on measured success rate by 49.40 percentage points under the same seed and injections.",
+    "winner": "b",
+    "deltas": {
+      "success_rate_pp": 0.494,
+      "success_rate_pp_display": 49.4,
+      "availability_pp": 49.4,
+      "p50_latency_ms": 507.21,
+      "p95_latency_ms": -2889.24,
+      "p99_latency_ms": -4214.5,
+      "recovery_time_ms": -2518.7,
+      "cost_per_request": 0.0019,
+      "fallback_activations": 435,
+      "circuit_opens": 2,
+      "throughput_rps": 1.4,
+      "resilience_score": 49.4,
+      "theoretical_availability_pp": 0.0026
+    }
+  },
+  "gates": {
+    "vdb_fatal_request_impact_drop_ge_70pct": {
+      "value": 1.0,
+      "baseline_failed_requests": 246,
+      "candidate_failed_requests": 0,
+      "pass": true
+    },
+    "fallback_success_ge_80pct": {
+      "value": 0.9977,
+      "calls": 436,
+      "pass": true
+    },
+    "overall_success_ge_95pct": {
+      "value": 0.996,
+      "pass": true
+    },
+    "p95_within_request_deadline": {
+      "value": 3993.98,
+      "deadline_ms": 12000.0,
+      "pass": true
+    },
+    "recovery_le_10s": {
+      "value": 27.7,
+      "pass": true
+    },
+    "no_uncovered_failed_components": {
+      "value": [
+        "llm"
+      ],
+      "uncovered": [],
+      "pass": true
+    }
+  }
+}

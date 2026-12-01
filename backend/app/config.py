@@ -13,6 +13,16 @@ def _bool(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
 def _database_url() -> str:
     """Resolve the database URL and normalize managed-Postgres schemes.
 
@@ -47,15 +57,56 @@ class Settings:
             if origin.strip()
         )
     )
-    simulation_workers: int = field(
-        default_factory=lambda: int(os.getenv("FAULTLINE_SIM_WORKERS", "2"))
+    # Optional regex for hosts that change per deploy (Vercel preview URLs).
+    cors_origin_regex: str | None = field(
+        default_factory=lambda: (os.getenv("FAULTLINE_CORS_ORIGIN_REGEX") or "").strip()
+        or None
     )
+
+    # --- simulation execution -------------------------------------------
+    simulation_workers: int = field(
+        default_factory=lambda: max(1, _int("FAULTLINE_SIM_WORKERS", 2))
+    )
+    # Maximum in-flight simulations (running + queued) per process. New
+    # submissions beyond this are refused with 429 instead of queueing
+    # without bound. 0 disables the limit.
+    simulation_queue_limit: int = field(
+        default_factory=lambda: max(
+            0, _int("FAULTLINE_SIM_QUEUE_LIMIT", 256)
+        )
+    )
+    # Simultaneous A/B comparisons per process. Comparisons are CPU-bound and
+    # run inline; this keeps one viral burst from starving the event loop.
+    compare_concurrency: int = field(
+        default_factory=lambda: max(0, _int("FAULTLINE_COMPARE_CONCURRENCY", 2))
+    )
+    max_inline_requests: int = field(
+        default_factory=lambda: max(1, _int("FAULTLINE_MAX_INLINE_REQUESTS", 20_000))
+    )
+    max_compare_requests: int = field(
+        default_factory=lambda: max(1, _int("FAULTLINE_MAX_COMPARE_REQUESTS", 2_000))
+    )
+    simulation_timeout_seconds: int = field(
+        default_factory=lambda: max(1, _int("FAULTLINE_SIMULATION_TIMEOUT_SECONDS", 120))
+    )
+
+    # --- database connection pool (ignored for SQLite) -------------------
+    db_pool_size: int = field(
+        default_factory=lambda: max(1, _int("FAULTLINE_DB_POOL_SIZE", 5))
+    )
+    db_max_overflow: int = field(
+        default_factory=lambda: max(0, _int("FAULTLINE_DB_MAX_OVERFLOW", 10))
+    )
+    db_pool_timeout: int = field(
+        default_factory=lambda: max(1, _int("FAULTLINE_DB_POOL_TIMEOUT", 30))
+    )
+    db_pool_recycle: int = field(
+        default_factory=lambda: max(0, _int("FAULTLINE_DB_POOL_RECYCLE", 1800))
+    )
+
     auto_create_tables: bool = field(
         default_factory=lambda: _bool("FAULTLINE_AUTO_CREATE_TABLES", True)
     )
-    max_inline_requests: int = 20_000
-    max_compare_requests: int = 2_000
-    simulation_timeout_seconds: int = 120
 
 
 settings = Settings()

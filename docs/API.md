@@ -21,7 +21,11 @@ Errors share one shape:
 ```
 
 Status codes follow HTTP semantics: `400` malformed request, `404` unknown resource, `422` schema
-validation, `500` unexpected failure.
+validation, `429` simulation admission full, `503` comparison capacity full, `500` unexpected
+failure.
+
+`429` and `503` responses include `Retry-After` and are deliberate backpressure, not errors: the API
+refuses work it cannot schedule instead of building an unbounded queue.
 
 ## Health and overview
 

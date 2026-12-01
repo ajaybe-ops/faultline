@@ -3,6 +3,9 @@
 FAULTLINE has three deployable pieces: the FastAPI API, the Next.js frontend, and a database. SQLite
 is the zero-setup default; PostgreSQL is recommended for anything shared or long-lived.
 
+For the full production runbook — Render blueprint details, Vercel settings, CORS, and the viral-load
+bottleneck analysis — see [PRODUCTION.md](PRODUCTION.md).
+
 ## Local development
 
 See the root [README](../README.md#quick-start). The short version:
@@ -44,32 +47,48 @@ browser on the host can reach. Change the build arg if the API is published else
 1. Push the repository to GitHub.
 2. In Render, choose **New → Blueprint** and select the repository. Render reads `render.yaml`.
 3. After the API deploys, copy its public URL.
-4. Set `FAULTLINE_CORS_ORIGINS` on the API service to the frontend origin, for example
-   `https://faultline.vercel.app`.
-5. The blueprint runs `alembic upgrade head` and `python -m app.seed` during the build. Seeding is
-   idempotent: existing completed experiments are skipped.
+4. Set `FAULTLINE_CORS_ORIGINS` on the API service to the exact frontend origin, for example
+   `https://faultline.vercel.app`. Preview deployments are covered by
+   `FAULTLINE_CORS_ORIGIN_REGEX` (`^https://faultline(-[a-z0-9-]+)?\.vercel\.app$`).
+5. The blueprint runs `alembic upgrade head` and `python -m app.seed --if-empty` during the build.
+   `--if-empty` is deploy-safe: it does nothing once simulations exist. Never use `--reset` in
+   production.
 
 If you deploy the API without the blueprint, use:
 
 ```text
-Build: pip install -r requirements.txt && alembic upgrade head
-Start: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+Build: pip install -r requirements.txt && alembic upgrade head && python -m app.seed --if-empty
+Start: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers $WEB_CONCURRENCY
 Env:   DATABASE_URL=<postgres connection string>
        FAULTLINE_CORS_ORIGINS=<frontend origin>
+       FAULTLINE_CORS_ORIGIN_REGEX=^https://faultline(-[a-z0-9-]+)?\.vercel\.app$
        FAULTLINE_AUTO_CREATE_TABLES=0
+       WEB_CONCURRENCY=2
+       FAULTLINE_SIM_WORKERS=2
+       FAULTLINE_SIM_QUEUE_LIMIT=128
 ```
 
 `postgres://` and `postgresql://` URLs are normalized to the psycopg 3 driver automatically.
+
+Migrations must be applied against the production database. The build step does it; to run them
+manually:
+
+```bash
+cd backend
+DATABASE_URL='postgresql://...' alembic upgrade head
+```
 
 ## Vercel (frontend)
 
 1. Import the repository.
 2. Set **Root Directory** to `frontend`.
 3. Framework preset: Next.js.
-4. Add `NEXT_PUBLIC_FAULTLINE_API=https://your-api-host` to Production and Preview environments.
+4. Add `NEXT_PUBLIC_FAULTLINE_API=https://your-api-host` to Production and Preview environments
+   **before the first build**.
 5. Deploy.
 
 `NEXT_PUBLIC_FAULTLINE_API` is inlined at build time. If the API URL changes, redeploy the frontend.
+See [PRODUCTION.md](PRODUCTION.md) for the CLI flow and custom domains.
 
 ## Any container host
 
@@ -119,8 +138,11 @@ python -m app.seed --reset    # delete all rows first
 
 - Set a real PostgreSQL URL in `DATABASE_URL`.
 - Set `FAULTLINE_CORS_ORIGINS` to the exact frontend origins (comma-separated, no wildcards).
+- Optionally set `FAULTLINE_CORS_ORIGIN_REGEX` for Vercel preview hosts.
 - Set `FAULTLINE_AUTO_CREATE_TABLES=0` so Alembic owns the schema.
-- Keep `FAULTLINE_SIM_WORKERS` modest on small instances; each worker runs CPU-bound simulations.
+- Keep `WEB_CONCURRENCY × FAULTLINE_SIM_WORKERS` at or below the instance vCPU count.
+- Bound admission with `FAULTLINE_SIM_QUEUE_LIMIT` and `FAULTLINE_COMPARE_CONCURRENCY`.
+- Budget database connections: `WEB_CONCURRENCY × (POOL_SIZE + MAX_OVERFLOW)`.
 - Put the API behind HTTPS and a request timeout longer than your largest simulation.
 - Back up the database if experiment history matters.
 - Remember that all reported values are simulated; do not present them as production SLO evidence.

@@ -15,6 +15,16 @@ def _make_engine():
     kwargs: dict = {"pool_pre_ping": True, "future": True}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
+    else:
+        # Every uvicorn worker builds its own pool. Keep
+        # workers * (pool_size + max_overflow) below the database's connection
+        # limit; see docs/PRODUCTION.md.
+        kwargs.update(
+            pool_size=settings.db_pool_size,
+            max_overflow=settings.db_max_overflow,
+            pool_timeout=settings.db_pool_timeout,
+            pool_recycle=settings.db_pool_recycle,
+        )
     engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
 

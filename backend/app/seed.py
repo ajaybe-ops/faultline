@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import argparse
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from .engine.analysis import run_simulation
 from .engine.models import ArchitectureSpec, ScenarioSpec
@@ -69,6 +69,11 @@ def _ensure_experiment(session, name: str, architecture: ArchitectureSpec, scena
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed FAULTLINE example data")
     parser.add_argument("--reset", action="store_true", help="delete existing rows")
+    parser.add_argument(
+        "--if-empty",
+        action="store_true",
+        help="seed only when the database has no simulations (safe for deploys)",
+    )
     args = parser.parse_args()
 
     init_db()
@@ -79,6 +84,12 @@ def main() -> None:
             session.execute(delete(ArchitectureRow))
             session.commit()
             print("database cleared")
+
+        if args.if_empty:
+            existing = session.scalar(select(func.count()).select_from(SimulationRow))
+            if existing:
+                print(f"database already has {existing} simulations; skipping seed")
+                return
 
         for bundle in all_bundles():
             _ensure_architecture(session, bundle.architecture)

@@ -14,7 +14,7 @@ until alembic upgrade head; do
 done
 
 echo "faultline: ensuring example data"
-python -m app.seed
+python -m app.seed --if-empty
 
 echo "faultline: starting API on port ${PORT:-8000}"
-exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}"
+exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --workers "${WEB_CONCURRENCY:-1}"
